@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Personal Expense Tracker</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 2rem; background: #f7f7fb; color: #222; }
+    .container { max-width: 960px; margin: 0 auto; background: #fff; padding: 1.5rem; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+    h1 { margin-top: 0; }
+    form { display: grid; grid-template-columns: repeat(4, 1fr) auto; gap: .75rem; align-items: end; }
+    input, button { padding: .55rem; font-size: .95rem; }
+    button { cursor: pointer; background: #175fe8; color: #fff; border: none; border-radius: 6px; }
+    button.secondary { background: #5a6478; }
+    .toolbar { margin: 1rem 0; display: flex; gap: .75rem; }
+    table { width: 100%; border-collapse: collapse; margin-top: .75rem; }
+    th, td { border-bottom: 1px solid #e4e7ef; text-align: left; padding: .55rem; }
+    th { background: #f2f5fc; }
+    .summary { margin-top: 1rem; padding: .75rem; background: #f8fbff; border: 1px solid #dbe8ff; border-radius: 6px; }
+    .error { color: #c3261f; margin-top: .5rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Personal Expense Tracker</h1>
+
+    <form id="expense-form">
+      <div>
+        <label for="expense_date">Date</label><br />
+        <input id="expense_date" name="expense_date" type="date" required />
+      </div>
+      <div>
+        <label for="category">Category</label><br />
+        <input id="category" name="category" type="text" placeholder="Food" required />
+      </div>
+      <div>
+        <label for="description">Description</label><br />
+        <input id="description" name="description" type="text" placeholder="Lunch" required />
+      </div>
+      <div>
+        <label for="amount">Amount</label><br />
+        <input id="amount" name="amount" type="number" step="0.01" min="0.01" placeholder="12.50" required />
+      </div>
+      <button type="submit">Add Expense</button>
+    </form>
+
+    <div class="toolbar">
+      <button id="load-all" class="secondary" type="button">Display All Expenses</button>
+      <button id="load-month" class="secondary" type="button">Display Current Month Report</button>
+    </div>
+
+    <div id="summary" class="summary" style="display:none;"></div>
+    <div id="error" class="error"></div>
+
+    <table id="expenses-table" style="display:none;">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Date</th>
+          <th>Category</th>
+          <th>Description</th>
+          <th>Amount</th>
+          <th>Created</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <script>
+    const form = document.getElementById('expense-form');
+    const table = document.getElementById('expenses-table');
+    const tbody = table.querySelector('tbody');
+    const summary = document.getElementById('summary');
+    const errorNode = document.getElementById('error');
+
+    document.getElementById('expense_date').value = new Date().toISOString().slice(0,10);
+
+    function clearError() { errorNode.textContent = ''; }
+    function setError(message) { errorNode.textContent = message; }
+
+    function renderRows(expenses) {
+      tbody.innerHTML = '';
+      for (const expense of expenses) {
+        const row = document.createElement('tr');
+        row.innerHTML = `
+          <td>${expense.id}</td>
+          <td>${expense.expense_date}</td>
+          <td>${expense.category}</td>
+          <td>${expense.description}</td>
+          <td>${expense.formatted_amount}</td>
+          <td>${new Date(expense.created_at).toLocaleString()}</td>
+        `;
+        tbody.appendChild(row);
+      }
+      table.style.display = expenses.length ? 'table' : 'none';
+    }
+
+    function renderSummary(html) {
+      summary.innerHTML = html;
+      summary.style.display = 'block';
+    }
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      clearError();
+      const payload = {
+        expense_date: form.expense_date.value,
+        category: form.category.value,
+        description: form.description.value,
+        amount: Number(form.amount.value),
+      };
+
+      const response = await fetch('/expenses', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+
+      if (!response.ok) {
+        const data = await response.json();
+        setError(data.detail ? JSON.stringify(data.detail) : 'Unable to add expense.');
+        return;
+      }
+
+      form.description.value = '';
+      form.amount.value = '';
+      await loadAllExpenses();
+    });
+
+    async function loadAllExpenses() {
+      clearError();
+      const response = await fetch('/expenses/all');
+      if (!response.ok) {
+        setError('Unable to load expenses.');
+        return;
+      }
+      const expenses = await response.json();
+      renderSummary(`<strong>Total entries:</strong> ${expenses.length}`);
+      renderRows(expenses);
+    }
+
+    async function loadMonthReport() {
+      clearError();
+      const response = await fetch('/expenses');
+      if (!response.ok) {
+        setError('Unable to load report.');
+        return;
+      }
+      const report = await response.json();
+      const days = report.daily_totals.map(d => `${d.date}: ${d.total}`).join('<br/>') || 'No expenses in range';
+      renderSummary(`
+        <strong>Report period:</strong> ${report.period.start_date} to ${report.period.end_date}<br/>
+        <strong>Total expense:</strong> ${report.total_expense}<br/>
+        <strong>Daily totals:</strong><br/>${days}
+      `);
+      renderRows(report.expenses);
+    }
+
+    document.getElementById('load-all').addEventListener('click', loadAllExpenses);
+    document.getElementById('load-month').addEventListener('click', loadMonthReport);
+
+    loadAllExpenses();
+  </script>
+</body>
+</html>

@@ -3,6 +3,7 @@ from decimal import Decimal
 from typing import List, Optional
 
 from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi.responses import FileResponse
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -12,6 +13,11 @@ from app.models import Expense
 from app.schemas import DailyTotal, ExpenseCreate, ExpenseOut, ExpenseReport, ReportPeriod
 
 app = FastAPI(title=APP_NAME)
+
+
+@app.get("/")
+def homepage() -> FileResponse:
+    return FileResponse("app/static/index.html")
 
 
 @app.on_event("startup")
@@ -105,3 +111,25 @@ def get_expenses_report(
         daily_totals=daily_totals,
         expenses=expenses_out,
     )
+
+
+@app.get("/expenses/all", response_model=List[ExpenseOut])
+def get_all_expenses(db: Session = Depends(get_db)) -> List[ExpenseOut]:
+    expenses: List[Expense] = (
+        db.query(Expense)
+        .order_by(Expense.expense_date.desc(), Expense.id.desc())
+        .all()
+    )
+
+    return [
+        ExpenseOut(
+            id=item.id,
+            expense_date=item.expense_date,
+            category=item.category,
+            description=item.description,
+            amount=item.amount,
+            formatted_amount=format_currency(item.amount),
+            created_at=item.created_at,
+        )
+        for item in expenses
+    ]

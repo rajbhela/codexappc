@@ -12,6 +12,7 @@ A production-ready starter application to track daily personal expenses on an Or
 ## Features
 - Create daily expenses.
 - Query expenses by date range.
+- Use a built-in frontend to input expenses and display all expenses.
 - Return a **formatted expense report** including:
   - total spend,
   - daily totals,
@@ -63,6 +64,12 @@ psql -U postgres -h 127.0.0.1 -p 5432 -c "CREATE DATABASE expenses_db;"
 uvicorn app.main:app --host 0.0.0.0 --port 8000
 ```
 
+Open the frontend in a browser:
+
+```
+http://<OCI_COMPUTE_PUBLIC_IP>:8000/
+```
+
 ## API Endpoints
 
 ### Health
@@ -81,6 +88,11 @@ Content-Type: application/json
   "description": "Lunch",
   "amount": 12.50
 }
+```
+
+### Get All Expenses
+```http
+GET /expenses/all
 ```
 
 ### Get Formatted Expense Report
